@@ -1,483 +1,295 @@
-# Important modules
-from pathlib import Path
 import json
-# Unimportant modules
+from math import isfinite
 from time import sleep
-# Creating the class that is responsible for the main critical points about the digital grocery list(adding, viewing, deleting, marking, etc.)
+# The class that is responsible for the features of the digital grocery list(adding, viewing, deleting, etc.)
 class DigitalGroceryList:
-    # Initializing each variable thats gonna be used in this class
+    # Initialized variables that will be used in this class
     def __init__(self):
-        self.item = None
-        self.category = None
-        self.amount = 0
-        self.price = 0.0
         self.grocery_list = []
-        self.budget = 0.0
-        self.total_price = 0.0
-        self.amount_of_items = 0
-        # This variable is for the DigitalGroceryListCLI class 
-        self.option = None
-    # Creating the function that adds a new item to the grocery list
-    def add_new_item(self):
-        # Asking for the item while checking if its valid or not
-        while True:
-            self.item = input("Enter the item that you would like to add into the grocery list ->: ").capitalize()
-            if not self.item:
-                print("Enter a valid item")
-            elif any(self.item == item_info["Item"] for item_info in self.grocery_list):
-                print("\nItem already found")
-                break
-            else:
-                # Asking for the category while checking if its valid or not
-                while True:
-                    self.category = input(f"Enter the category of {self.item}(Fruits, Snacks, etc.) ->: ").capitalize()
-                    if not self.category:
-                        print("Enter a valid category")
-                    else:
-                        break
-                # Asking for the singular price while checking if its valid or not
-                while True:
-                    try:
-                        self.price = float(input(f"Enter the price of one {self.item} ->: "))
-                        if self.price <= 0:
-                            print("Enter a valid price that is bigger than 0")
-                        else:
-                            break
-                    except ValueError:
-                        print("Invalid price")
-                # Asking for the amount while checking if its valid or not
-                while True:
-                    try:
-                        self.amount = int(input(f'Enter the amount of {self.item}s you got ->: '))
-                        if self.amount <= 0:
-                            print("Enter a valid amount that is bigger than 0")
-                        else:
-                            break
-                    except ValueError:
-                        print("Invalid amount")
-                self.grocery_list.append({"Item": self.item, "Amount": self.amount, "Price": self.amount*self.price, "Category": self.category, "Bought": False})
-                print(f'\n{self.amount} {self.item}(s) has been added into the grocery list')
-                break
-    # Creating the function that displays the items 
-    def display_items(self):
-        print("\nGrocery List: ")
-        # Check if grocery list data exists
+    # The function that adds a new item into the grocery list
+    def add_item(self, item_function):
+        item = item_function("Item", "item that you want to add into the grocery list")
+        category = item_function("Category", f"category of the item {item}(Fruits, Diary, etc.)")
+        amount = item_function("Amount", f"amount of {item}(s) you got")
+        price = item_function("Price", f"price of one {item}")
+        print(f"\n{amount} {item}(s) has been added into the grocery list.(ID: {len(self.grocery_list)+1})")
+        self.grocery_list.append({"ID": len(self.grocery_list)+1, "Item": item, "Category": category, "Amount": amount, "Price": price*amount, "Bought": False})
+    # The function that displays the items or the total amount/price
+    def display_function(self, parameter: str | None = None, filter: str | None = None, filter_value=None, text: str = ""):
         if not self.grocery_list:
-            print("\nNo data found to proceed")
-        else:
-            # Looping through each item information
+            print("\nNo data found.")
+            return
+        display_text = "|ID|Item|Category|Amount|Price|Bought|"
+        if filter is None and parameter is None:
+            print(f"\nGroceries: \n{display_text}")
             for item_info in self.grocery_list:
-                print() # <- this is for clearer sturcture to seperate each item information one by one
-                for item_info_key, item_info_value in item_info.items():
-                    if item_info_key == "Price":
-                        print(f"{item_info_key} -> {item_info_value:.2f}")
-                    elif item_info_key == "Bought":
-                        if item_info_value:
-                            print(f"{item_info_key} -> ✅")
-                        else:
-                            print(f"{item_info_key} -> ❌")
-                    else:
-                        print(f"{item_info_key} -> {item_info_value}")
-    # Creating the function that deletes an item from the grocery list
-    def delete_item(self):
-        # Asking for the item while checking if its valid or found
-        while True:
-            self.item = input("Enter the item that you would like to delete ->: ").capitalize()
-            if not self.item:
-                print("Enter a valid item")
-            elif all(self.item != item_info["Item"] for item_info in self.grocery_list):
-                print("\nNo such item found")
-                break
-            else:
-                # Looping through each item information
-                for item_info in self.grocery_list:
-                    if item_info["Item"] == self.item:
-                        self.grocery_list.remove(item_info)
-                        print(f"\nThe item {self.item} has been deleted from the grocery list")
-                        break
-                    else:
-                        continue
-                break
-    # Creating the function that clears the grocery list
-    def clear_grocery_list(self):
-        # Check if grocery list data exists
+                print(f"{item_info['ID']}  {item_info['Item']}   {item_info['Category']}   {item_info['Amount']}   {item_info['Price']:.2f}   {'\u2705' if item_info['Bought'] else '\u274c'}")
+            return
+        if filter is not None:
+            filter_value = filter_value(filter, f"{filter.lower()} {text}")
+            if all(filter_value != item_info[filter] for item_info in self.grocery_list):
+                print(f"\nNo such {filter.lower()} found.")
+                return
+        if parameter is not None:
+            total = sum(item_info[parameter] for item_info in self.grocery_list) if filter is None else sum(item_info[parameter] for item_info in self.grocery_list if item_info[filter] == filter_value)
+            print(f"\nThe total {parameter.lower()} is {total:.2f}.")
+            return
+        filtered_groceries = [item_info for item_info in self.grocery_list if item_info[filter] == filter_value]
+        print(f"\nGroceries: \n{display_text}")
+        for item_info in filtered_groceries:
+            print(f"{item_info['ID']}  {item_info['Item']}   {item_info['Category']}   {item_info['Amount']}   {item_info['Price']:.2f}   {'\u2705' if item_info['Bought'] else '\u274c'}")
+        return
+    # The function that deletes an item from the grocery list
+    def delete_item(self, id_function):
         if not self.grocery_list:
-            print("\nNo data found to proceed")
-        else:
+            print("\nNo data found.")
+            return
+        self.display_function()
+        item_id = id_function(self.grocery_list)
+        for item_info in self.grocery_list:
+            if item_info["ID"] == item_id:
+                self.grocery_list.remove(item_info)
+                self.reload_ids()
+                print(f"\nThe item with the ID number {item_id} has been deleted.")
+                break
+    # The function that clears all items
+    def clear_items(self, clear_function):
+        if not self.grocery_list:
+            print("\nNo data found.")
+            return
+        if clear_function() == 'y':
             self.grocery_list.clear()
-            print("\nThe grocery list has been cleared")
-    # Creating the function that edits an item's attribute(Name, Price, Amount, Category)
-    def edit_item_attribute(self):
-        # Asking for the item while checking if its valid or found
-        while True:
-            self.item = input("Enter the item whose attribute you would like to change ->: ").capitalize()
-            if not self.item:
-                print("Enter a valid item")
-            elif all(self.item != item_info["Item"] for item_info in self.grocery_list):
-                print("\nNo such item found")
+            print("\nThe grocery list has been cleared.")
+            return
+        print("\nOk we will proceed as usual.")
+        return
+    # The function that can edit an item
+    def edit_item_attribute(self, category_function, id_function, item_function):
+        if not self.grocery_list:
+            print("\nNo data found.")
+            return 
+        print("DISCLAIMER: EDITING THE AMOUNT WILL CHANGE THE TOTAL PRICE")
+        category = category_function()
+        self.display_function()
+        item_id = id_function(self.grocery_list)
+        for item_info in self.grocery_list:
+            if item_info["ID"] == item_id:
+                initial_value = item_info[category]
+                final_value = item_function(category, f"new version of the {category.lower()} of the item with the item ID {item_id}")
+                if initial_value == final_value:
+                    print(f"\nThe new {category.lower()} of the item with the item ID {item_id} is already the same.")
+                    break
+                if type(final_value) is int:
+                    item_info["Price"] /= item_info[category]
+                    item_info["Price"] *= final_value
+                item_info[category] = final_value
+                print(f"\nThe item with the item ID {item_id} has had it's {category.lower()} edited.")
                 break
-            else:
-                self.option = input("Enter the attribute of the item that you would like to change(Enter N for Name, A for Amount, P for Price, C for Category) ->: ").upper().strip()
-                if self.option == 'N':
-                    # Looping through each item information
-                    for item_info in self.grocery_list:
-                        if item_info["Item"] == self.item:
-                            # Asking for the new version of the item while checking if its valid or found
-                            self.item = input(f"Enter the new version of {self.item} ->: ").capitalize()
-                            if not self.item:
-                                print('Enter a valid item')
-                            elif item_info["Item"] == self.item:
-                                print("\nThe item is already the same")
-                                break
-                            else:
-                                item_info["Item"] = self.item
-                                print(f"\nThe item has been edited into {self.item}")
-                                break
-                        else:
-                            continue
-                elif self.option == 'A':
-                    # Looping through each item information
-                    for item_info in self.grocery_list:
-                        if item_info["Item"] == self.item:
-                            # Reseting the total price of an item into the singular price to do the final calculation after the new amount
-                            item_info["Price"] /= item_info["Amount"]
-                            # Asking for the new amount while checking if its valid or not
-                            while True:
-                                try:
-                                    self.amount = int(input(f"Enter the new amount of {self.item}(s) you got ->: "))
-                                    if self.amount <= 0:
-                                        print("Enter a valid amount that is bigger than 0")
-                                    elif item_info["Amount"] == self.amount:
-                                        print("\nThe amount is already the same")
-                                        break
-                                    else:
-                                        break
-                                except ValueError:
-                                    print("Invalid amount")
-                            break
-                        else:
-                            continue
-                elif self.option == 'P':
-                    # Looping through each item information
-                    for item_info in self.grocery_list:
-                        if item_info["Item"] == self.item:
-                            # Asking for the new singular price while checking if tis valid or not
-                            while True:
-                                try:
-                                    self.price = float(input(f"Enter the new price of one {self.item} ->: "))
-                                    if self.price <= 0:
-                                        print("Enter a valid price that is bigger than 0")
-                                    elif item_info["Price"] == self.price:
-                                        print("\nThe price is already the same")
-                                        break
-                                    else:
-                                        item_info["Price"] = self.price*item_info["Amount"]
-                                        print(f"\nThe price has been edited into {item_info['Price']}")
-                                        break
-                                except ValueError:
-                                    print("Invalid price")
-                            break
-                        else:
-                            continue
-                elif self.option == "C":
-                    # Looping through each item information
-                    for item_info in self.grocery_list:
-                        if item_info["Item"] == self.item:
-                            while True:
-                                self.category = input(f"Enter the new category of {self.item} ->: ").capitalize()
-                                if not self.category:
-                                    print("Enter a valid category")
-                                elif self.category == item_info["Category"]:
-                                    print("\nThe category is already the same")
-                                    break
-                                else:
-                                    break
-                            item_info["Category"] = self.category
-                            break
-                        else:
-                            continue
+    # The function that marks an item as bought
+    def mark_item(self, id_function):
+        if not self.grocery_list:
+            print("\nNo data found.")
+            return
+        self.display_function()
+        item_id = id_function(self.grocery_list)
+        for item_info in self.grocery_list:
+            if item_info["ID"] == item_id:
+                if not item_info["Bought"]:
+                    item_info["Bought"] = True
+                    print(f"\nThe item with the item ID {item_id} has been marked as bought.")
+                    break
+                print(f"\nThe item with the item ID {item_id} is already marked.")
+                break
+    # The function that unmarks an item
+    def unmark_item(self, id_function):
+        if not self.grocery_list:
+            print("\nNo data found.")
+            return
+        self.display_function()
+        item_id = id_function(self.grocery_list)
+        for item_info in self.grocery_list:
+            if item_info["ID"] == item_id:
+                if item_info["Bought"]:
+                    item_info["Bought"] = False
+                    print(f"\nThe item with the item ID {item_id} has been unmarked.")
+                    break
+                print(f"\nThe item with the item ID {item_id} is already not marked.")
+                break
+    # The function that asks for a budget and checks if its eligible for the grocery list
+    def check_budget_eligibility(self, item_function):
+        if not self.grocery_list:
+            print("\nNo data found.")
+            return
+        budget = item_function("Price", "budget")
+        total_price = sum(item_info["Price"] for item_info in self.grocery_list)
+        if budget == total_price:
+            print("\nThe budget is eligible but you won't have anything leftover.")
+            return
+        elif budget > total_price:
+            print(f"\nThe budget is eligible your leftover will be {budget-total_price:.2f}.")
+            return
+        budget_eligible_groceries = [item_info for item_info in self.grocery_list if total_price - item_info["Price"] <= budget]
+        if not budget_eligible_groceries:
+            print("\nThe budget is not eligible at all.")
+            return
+        print("\nThe budget is not eligible however if you remove")
+        for item_info in budget_eligible_groceries:
+            print(f"{item_info['Item']} and save {item_info['Price']:.2f} the budget will be enough for the grocery list.(Budget: {budget:.2f} | Total price afterward: {total_price-item_info['Price']:.2f} | Leftover: {budget-(total_price-item_info['Price']):.2f})")
+            if len(budget_eligible_groceries) == 1:
+                break
+            print("or")
+        print("You can enter a new budget.")
+    # The function that reloads the ID's after deleting
+    def reload_ids(self):
+        for index, item_info in enumerate(self.grocery_list, start=1):
+            item_info["ID"] = index
+# The class that is responsible for the CLI commands which are mostly user inputs
+class DigitalGroceryListCLI:
+    # Initialized variables that will be used in this class
+    def __init__(self):
+        self.grocery_list = DigitalGroceryList()
+        self.data = DigitalGroceryListJSON()
+    # The function that asks for an user input
+    def user_input(self, parameter: str, text: str) -> str | float | int:
+        categories = {
+            "Item": None,
+            "Category": None,
+            "Price": float,
+            "Amount": int
+        }
+        while True:
+            try:
+                if categories[parameter] is None:
+                    variable = input(f"Enter the {text} ->: ").capitalize().strip()
+                    if variable:
+                        return variable
+                    print("Enter a valid input.")
+                elif categories[parameter] is float:
+                    variable = float(input(f"Enter the {text} ->: "))
+                    if isfinite(variable) and variable > 0:
+                        return variable
+                    print("Enter a valid positive price input that isn't NaN or infinite.")
                 else:
-                    print("\nInvalid option")
-                break
-    # Creating the function that marks an item as done
-    def mark_item(self):
-        # Asking for the item while checking if its valid or found
+                    variable = int(input(f"Enter the {text} ->: "))
+                    if variable > 0:
+                        return variable
+                    print("Enter a valid positive amount.")
+            except ValueError as e:
+                print(f"\n{e}\n")
+    # The function that asks for an ID
+    def id_input(self, storage: list) -> int:
         while True:
-            self.item = input("Enter the item that you would like to mark as bought ->: ").capitalize()
-            if not self.item:
-                print("Enter a valid item")
-            elif all(self.item != item_info["Item"] for item_info in self.grocery_list):
-                print("\nNo such item found")
-                break
-            else:
-                # Looping through each item information
-                for item_info in self.grocery_list:
-                    if item_info["Item"] == self.item:
-                        if item_info['Bought']:
-                            print("\nThe item is already marked as bought")
-                        else:
-                            item_info["Bought"] = True
-                            print(f"\nThe item {self.item} has been marked as bought")
-                            break
-                    else:
-                        continue
-                break
-    # Creating the function that unmarks an item
-    def unmark_item(self):
-        # Asking for the item while checking if its valid or found
+            try:
+                item_id = int(input("Enter the ID ->: "))
+                if 0 < item_id <= len(storage):
+                    return item_id
+                print("Enter a valid ID.")
+            except ValueError as e:
+                print(f"\n{e}\n")
+    # The function that checks whether the user actually wants to clear the entire gorcery list or not
+    def clear_items_input(self):
         while True:
-            self.item = input("Enter the item that you would like to unmark ->: ").capitalize()
-            if not self.item:
-                print("Enter a valid item")
-            elif all(self.item != item_info["Item"] for item_info in self.grocery_list):
-                print("\nNo such item found")
-                break
-            else:
-                # Looping through each item information
-                for item_info in self.grocery_list:
-                    if item_info["Item"] == self.item:
-                        if not item_info["Bought"]:
-                            print("\nThe item is already not marked")
-                            break
-                        else:
-                            item_info["Bought"] = False
-                            print(f"\nThe item {self.item} has been unmarked")
-                            break
-                    else:
-                        continue
-                break
-    # Creating the function that displays the total price
-    def display_total_price(self):
-        self.total_price = sum(item_info["Price"] for item_info in self.grocery_list)
-        print("\nTotal price: ")
-        # Check if grocery list data exists
-        if not self.grocery_list:
-            print("\nNo data found")
-        else:
-            print(f"{self.total_price:.2f}")
-    # Creating the function that displays the amount of items found
-    def display_amount_of_items(self):
-        self.amount_of_items = sum(item_info["Amount"] for item_info in self.grocery_list)
-        print("\nAmount of items: \n")
-        # Check if grocery list data exists
-        if not self.grocery_list:
-            print("No data found")
-        else:
-            print(f"{self.amount_of_items}: ")
-            # Looping through each item information
-            for item_info in self.grocery_list:
-                print(f"{item_info['Item']} = {item_info['Amount']}")
-    # Creating the function that displays the total price according to a specific category
-    def display_total_price_category(self):
-        # Check if grocery list data exists
-        if not self.grocery_list:
-            print("\nNo data found to proceed")
-        else:
-            # Asking for the category while checking if its valid or found
-            while True:
-                self.category = input("Enter the category to show the total price ->: ").capitalize()
-                if not self.category:
-                    print("Enter a valid category")
-                elif all(self.category != item_info["Category"] for item_info in self.grocery_list):
-                    print("\nNo such category found")
-                    break
-                else:
-                    self.total_price = sum(item_info["Price"] for item_info in self.grocery_list if item_info["Category"] == self.category)
-                    print(f"\nTotal price({self.category}): ")
-                    print(f"{self.total_price:.2f}")
-                    break
-    # Creating the function that displays the amount of items found according to a specific category
-    def display_amount_of_items_category(self):
-        # Check if grocery list data exists
-        if not self.grocery_list:
-            print("\nNo data found to proceed")
-        else:
-            # Asking for the category while checking if its valid or found
-            while True:
-                self.category = input("Enter the category to show the amount of items found ->: ").capitalize()
-                if not self.category:
-                    print("Enter a valid category")
-                elif all(self.category != item_info["Category"] for item_info in self.grocery_list):
-                    print("\nNo such category found")
-                    break
-                else:
-                    self.amount_of_items = sum(item_info["Amount"] for item_info in self.grocery_list if item_info["Category"] == self.category)
-                    print("\nThe amount of items found: \n")
-                    print(f"{self.amount_of_items}: \n")
-                    # Looping through each item information
-                    for item_info in self.grocery_list:
-                        if item_info["Category"] == self.category:
-                            print(f"{item_info['Item']} = {item_info['Amount']}")
-                        else:
-                            continue
-                    break
-    # Creating the function that searchs for a specific item and displays its information
-    def search_item_info(self):
-        # Asking for the item while checking if its valid or found
+            clear_input = input("Are you sure you want to clear all of the items?(y/n) ->: ").lower().strip()
+            if clear_input in ("y", "n"):
+                return clear_input
+            print("Enter a valid option.(y/n)")
+    # The function that asks the user what they want to edit
+    def edit_item_attribute_input(self):
         while True:
-            self.item = input("Enter the item whose information you would like to see ->: ").capitalize()
-            if not self.item:
-                print("Enter a valid item")
-            elif all(self.item != item_info["Item"] for item_info in self.grocery_list):
-                print("\nNo such item found")
-                break
-            else:
-                print(f"\n{self.item} item information: \n")
-                # Looping through each item information
-                for item_info in self.grocery_list:
-                    if item_info["Item"] == self.item:
-                        for item_info_key, item_info_value in item_info.items():
-                            if item_info_key == "Price":
-                                print(f"{item_info_key} -> {item_info_value:.2f}")
-                            elif item_info_key == "Bought":
-                                if item_info_value:
-                                    print(f"{item_info_key} -> ✅")
-                                else:
-                                    print(f"{item_info_key} -> ❌")
-                            else:
-                                print(f"{item_info_key} -> {item_info_value}")
-                    else:
-                        continue
-                break
-    # Creating the function that sets a budget and check if the list is enough for the total price  
-    def set_budget_and_check(self):
-        # Check if grocery list data exists
-        if not self.grocery_list:
-            print("\nNo data found to proceed")
-        else:
-            self.total_price = sum(item_info["Price"] for item_info in self.grocery_list)
-            # Asking for the budget while checking if its valid or not
-            while True:
-                try:
-                    self.budget = float(input("Enter the budget ->: "))
-                    if self.budget <= 0:
-                        print("Enter a valid budget that is bigger than 0")
-                    else:
-                        break
-                except ValueError:
-                    print("Invalid budget")
-            # Check if the budget is good for the total price of the grcoery list
-            if self.total_price > self.budget:
-                print("\nThe budget is not enough you can enter a new one")
-                # Looping through each item information
-                for item_info in self.grocery_list:
-                    if (self.total_price - item_info['Price']) <= self.budget:
-                        print(f"or you can remove {item_info['Item']} and have {self.total_price - item_info['Price']} which will be enough for the budget")
-                    else:
-                        continue
-            elif self.total_price == self.budget:
-                print("\nIt is enough but you won't have any change left")
-            else:
-                print(f"\nIt is enough and you will have {self.budget - self.total_price} leftover")
-    # Creating the function that displays item information according to a specific category
-    def display_items_category(self):
-        # Check if grocery list data exists
-        if not self.grocery_list:
-            print("\nNo data found to proceed")
-        else:
-            # Asking for the category while checking if its valid or found
-            while True:
-                self.category = input("Enter the category of the items that you would like to see ->: ").capitalize()
-                if not self.category:
-                    print("Enter a valid category")
-                elif all(self.category != item_info["Category"] for item_info in self.grocery_list):
-                    print("\nNo such category found")
-                    break
-                else:
-                    print(f"\n{self.category} item information: ")
-                    # Looping through each item information
-                    for item_info in self.grocery_list:
-                        if item_info["Category"] == self.category:
-                            print() # <- this is for clearer structure to seperate each item information
-                            for item_info_key, item_info_value in item_info.items():
-                                if item_info_key == "Price":
-                                    print(f"{item_info_key} -> {item_info_value:.2f}")
-                                elif item_info_key == "Bought":
-                                    if item_info_value:
-                                        print(f"{item_info_key} -> ✅")
-                                    else:
-                                        print(f"{item_info_key} -> ❌")
-                                else:
-                                    print(f"{item_info_key} -> {item_info_value}")
-                        else:
-                            continue
-                    break
-                break
-# Creating the class that is responsible for the CLI commands while inheriting most of the variables from the DigitalGroceryList class to avoid AttributeError's
-class DigitalGroceryListCLI(DigitalGroceryList):
-    # Creating the function that displays the options and asks the user what they want
-    def display_menu(self):
-        DigitalGroceryListData.read_data(self)
-        print("--- Digital Grocery List ---")
+            edit_input = input("Enter the attribute that you would like to edit(Item, Category, Amount, Price) ->: ").capitalize().strip()
+            if edit_input in ("Item", "Category", "Amount", "Price"):
+                return edit_input
+            print("Enter a valid option.(Options: Item, Category, Amount, Price)")
+    # The function that displays the options
+    def display_options(self):
+        print("""
+\n1. Add a new item\n2. View items\n3. Delete an item\n4. Clear all items\n5. Edit an item\n6. Mark an item as bought\n7. Unmark an item\n8. View total price\n9. View amount of items found\n10. View the total price according to a specific category\n11. View the amount of items found according to a specific category\n12. Search for an item\n13. View items according to a specific category\n14. Set a budget and check its eligibility\n15. Exit
+""")
+    # The function that runs the program
+    def run_program(self):
+        print("--- DIGITAL GROCERY LIST ---")
+        self.grocery_list.grocery_list = self.data.read_file()
         while True:
-            print("\n1. Add a new item")
-            print("2. View all items")
-            print("3. Delete an item")
-            print("4. Clear the grocery list")
-            print("5. Edit an item's attribute(Name, Amount, Price, Category)")
-            print("6. Mark an item as bought")
-            print("7. Unmark an item")
-            print("8. View total price")
-            print("9. View amount of items found")
-            print("10. View total price according to a specific category")
-            print("11. View amount of items found according to a specific category")
-            print("12. Search for an item's information")
-            print("13. Set a budget and check if its enough")
-            print("14. View all item information according to a specific category")
-            print("15. Exit")
-            self.option = input("Enter your choice(1-15) ->: ")
-            if self.option == '1':
-                DigitalGroceryList.add_new_item(self)
-            elif self.option == '2':
-                DigitalGroceryList.display_items(self)
-            elif self.option == '3':
-                DigitalGroceryList.delete_item(self)
-            elif self.option == '4':
-                DigitalGroceryList.clear_grocery_list(self)
-            elif self.option == '5':
-                DigitalGroceryList.edit_item_attribute(self)
-            elif self.option == '6':
-                DigitalGroceryList.mark_item(self)
-            elif self.option == '7':
-                DigitalGroceryList.unmark_item(self)
-            elif self.option == '8':
-                DigitalGroceryList.display_total_price(self)
-            elif self.option == '9':
-                DigitalGroceryList.display_amount_of_items(self)
-            elif self.option == '10':
-                DigitalGroceryList.display_total_price_category(self)
-            elif self.option == '11':
-                DigitalGroceryList.display_amount_of_items_category(self)
-            elif self.option == '12':
-                DigitalGroceryList.search_item_info(self)
-            elif self.option == '13':
-                DigitalGroceryList.set_budget_and_check(self)
-            elif self.option == '14':
-                DigitalGroceryList.display_items_category(self)
-            elif self.option == '15':
+            self.display_options()
+            option = input("Enter your option(1-15) ->: ").strip()
+            if option == '1':
+                self.grocery_list.add_item(self.user_input)
+            elif option == '2':
+                self.grocery_list.display_function()
+            elif option == '3':
+                self.grocery_list.delete_item(self.id_input)
+            elif option == '4':
+                self.grocery_list.clear_items(self.clear_items_input)
+            elif option == '5':
+                self.grocery_list.edit_item_attribute(self.edit_item_attribute_input, self.id_input, self.user_input)
+            elif option == '6':
+                self.grocery_list.mark_item(self.id_input)
+            elif option == '7':
+                self.grocery_list.unmark_item(self.id_input)
+            elif option == '8':
+                self.grocery_list.display_function("Price")
+            elif option == '9':
+                self.grocery_list.display_function("Amount")
+            elif option == '10':
+                self.grocery_list.display_function("Price", "Category", self.user_input, "(Fruits, Diary, etc.)")
+            elif option == '11':
+                self.grocery_list.display_function("Amount", "Category", self.user_input, "(Fruits, Diary, etc.)")
+            elif option == '12':
+                self.grocery_list.display_function(None, "Item", self.user_input)
+            elif option == '13':
+                self.grocery_list.display_function(None, "Category", self.user_input, "(Fruits, Diary, etc.)")
+            elif option == '14':
+                self.grocery_list.check_budget_eligibility(self.user_input)
+            elif option == '15':
                 print("Ok wait a moment...")
                 sleep(1.5)
                 print("Saving data...")
-                DigitalGroceryListData.write_data(self)
+                self.data.write_file(self.grocery_list.grocery_list)
                 sleep(2)
                 print("Exiting...")
                 sleep(1.5)
                 break
             else:
-                print("\nInvalid option")
-# Creating the class that is responsible for the data saving
-class DigitalGroceryListData:
-    # Initializing one variable thats gonna be used in this class
-    def __init__(self):
-        self.grocery_list = []
-    # Creating the function that reads the data from the file and writes it into the program
-    def read_data(self):
-        # Check if the file exists
-        if Path("grocery_list.json").is_file():
-            with open("grocery_list.json", "r") as f:
-                self.grocery_list = json.load(f)
-    # Creating the function that reads the data from the program and writes it into the file
-    def write_data(self):
-        with open("grocery_list.json", "w") as f:
-            json.dump(self.grocery_list, f)
-grocery_list = DigitalGroceryListCLI().display_menu()   
+                print("\nInvalid option.")
+# The class that is responsible for the JSON data saving/parsing
+class DigitalGroceryListJSON:
+    # The function that validates the JSON structure before loading
+    def validate_json(self, storage: list) -> bool:
+        essential_keys_and_values = {"ID": (int, ), "Item": (str, ), "Category": (str, ), "Amount": (int, ), "Price": (float, int), "Bought": (bool, )}
+        if type(storage) is not list:
+            return False
+        for index, item_info in enumerate(storage, start=1):
+            if type(item_info) is not dict:
+                return False
+            if set(essential_keys_and_values.keys()) != set(item_info.keys()):
+                return False
+            if any(type(item_info[key]) not in value for key, value in essential_keys_and_values.items()):
+                return False
+            if item_info["ID"] != index:
+                return False
+        return True
+    # The function that reads the file and loads it into the program
+    def read_file(self):
+        try:
+            with open("grocery_list.json", encoding="utf-8") as f:
+                storage = json.load(f)
+                if self.validate_json(storage):
+                    return storage
+                print(f'\nThe JSON syntax is correct however there is some flaws about the validation therefore we will reset the grocery list.\nwe thank you for your understanding.')
+                return []
+        except FileNotFoundError:
+            return []
+        except OSError as e:
+            print(f"\n{e}\n")
+            return []
+        except json.JSONDecodeError as e:
+            print(f"\n{e}\nIt seems that the file contains corrupted JSON data.\nThis could happen if the creator of this program has updated the structure.\nSo therefore the grocery list will be reset.\nWe thank you for your understanding.\n")
+            return []
+    # The function that retrieves the data from the program and writes it into the file
+    def write_file(self, storage: list):
+        try:
+            with open("grocery_list.json", "w", encoding="utf-8") as f:
+                json.dump(storage, f, ensure_ascii=False, sort_keys=True, indent=4, allow_nan=False)
+        except OSError as e:
+            print(f"\n{e}\n")
+DigitalGroceryListCLI().run_program()
